@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>懸賞の期待値計算ツール｜当選確率・期待値・時給換算</title>
+<meta name="description" content="懸賞の賞品額・当選人数・応募総数から、当選確率、1件あたり期待値、時給換算、月30件の期待値を計算するツールです。">
+<style>
+:root{
+--bg:#f7f5f0; --card:#ffffff; --ink:#22252a; --muted:#6b7280;
+--line:#e5e0d5; --accent:#b4552d; --accent-soft:#fbeee7;
+--ok:#2f7d4f; --mid:#a86a12; --low:#b3372c;
+}
+*{box-sizing:border-box;}
+body{margin:0;font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6;}
+.wrap{max-width:640px;margin:0 auto;padding:24px 16px 48px;}
+h1{font-size:22px;margin:8px 0 4px;letter-spacing:.02em;}
+.sub{color:var(--muted);font-size:13px;margin:0 0 20px;}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px;}
+.card h2{font-size:15px;margin:0 0 14px;border-left:4px solid var(--accent);padding-left:8px;}
+label{display:block;font-size:13px;font-weight:600;margin:14px 0 6px;}
+label:first-of-type{margin-top:0;}
+.hint{font-weight:400;color:var(--muted);font-size:12px;}
+input[type=number]{width:100%;padding:10px 12px;font-size:16px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);}
+input[type=number]:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent;}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}
+.presets button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer;color:var(--ink);}
+.presets button:hover,.presets button.active{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+@media (max-width:480px){.grid{grid-template-columns:1fr;}}
+.stat{border:1px solid var(--line);border-radius:10px;padding:14px;background:#fff;}
+.stat.k{font-size:12px;color:var(--muted);}
+.stat.v{font-size:24px;font-weight:700;margin-top:2px;}
+.stat.v small{font-size:13px;font-weight:600;color:var(--muted);}
+.band{margin-top:14px;border-radius:10px;padding:12px 14px;font-size:13px;background:var(--accent-soft);}
+.band.t{font-weight:700;}
+.note{font-size:12px;color:var(--muted);margin-top:12px;}
+.copybtn{width:100%;padding:12px;font-size:15px;font-weight:700;border:none;border-radius:10px;background:var(--accent);color:#fff;cursor:pointer;margin-top:14px;}
+.copybtn:hover{opacity:.92;}
+.copied{font-size:12px;color:var(--ok);text-align:center;min-height:18px;margin-top:6px;}
+.err{color:var(--low);font-size:13px;min-height:20px;margin-top:8px;}
+footer{font-size:12px;color:var(--muted);margin-top:8px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>懸賞の期待値計算ツール</h1>
+<p class="sub">賞品の金額・当選人数・応募総数を入れると、当選確率、1件あたりの期待値、作業時間で割った時給換算、月30件回した場合の期待値を計算します。数字はすべて入力値からの単純計算です。</p>
+
+<div class="card">
+<h2>入力</h2>
+<label for="prize">賞品の金額（円）<span class="hint">　現金換算できる金額。商品券・ギフト券はその額面、現物は販売価格の目安で。</span></label>
+<input type="number" id="prize" min="0" step="1" value="2000">
+
+<label for="winners">当選人数（人）</label>
+<input type="number" id="winners" min="0" step="1" value="1">
+
+<label for="applicants">応募総数（人）<span class="hint">　分からない場合は下の目安から選んでください（リポスト数などが目安になります）</span></label>
+<input type="number" id="applicants" min="1" step="1" value="200">
+<div class="presets" id="presets">
+<button type="button" data-v="100">少なめ（100人）</button>
+<button type="button" data-v="1000">中くらい（1,000人）</button>
+<button type="button" data-v="10000">多め（10,000人）</button>
+<button type="button" data-v="50000">大型案件（50,000人）</button>
+</div>
+
+<label for="minutes">1件あたりの作業時間（分）<span class="hint">　応募＋応募規約の確認＋記録までの目安。初期値は3分ですが、あくまで目安で、実際には案件によって大きく異なります</span></label>
+<input type="number" id="minutes" min="0.1" step="0.5" value="3">
+
+<div class="err" id="err"></div>
+</div>
+
+<div class="card">
+<h2>計算結果</h2>
+<div class="grid">
+<div class="stat"><div class="k">当選確率</div><div class="v" id="outProb">–</div></div>
+<div class="stat"><div class="k">1件あたり期待値</div><div class="v" id="outEv">–</div></div>
+<div class="stat"><div class="k">時給換算（作業時間で割った期待値）</div><div class="v" id="outHourly">–</div></div>
+<div class="stat"><div class="k">月30件回した場合の期待値</div><div class="v" id="outMonthly">–</div></div>
+</div>
+<div class="band" id="band" style="display:none;"><span class="t" id="bandTitle"></span><br><span id="bandText"></span></div>
+<p class="note">判定目安は時給換算にもとづく中立的な区切りです：1,000円/時以上／300〜1,000円/時／100〜300円/時／100円/時未満。この区分はあくまで目安であり、おすすめ・非推奨を示すものではありません。月30件の期待値は理論値の合計であり、実際に得られる金額ではありません。期待値は平均の話で、実際の当選は確率どおりに均等には起きません。当選人数が応募総数を超える入力では確率を100%として計算します。</p>
+<button class="copybtn" id="copyBtn" type="button">結果をテキストでコピー（Xに貼れます）</button>
+<div class="copied" id="copied"></div>
+<button class="copybtn" id="imgBtn" type="button" style="background:#3d5a73;">結果を画像で保存（Xに貼れます・PNG）</button>
+<div class="copied" id="imgSaved"></div>
+<div id="sharePreviewWrap" style="display:none;margin-top:12px;">
+<img id="sharePreview" alt="シェア画像のプレビュー" style="width:100%;border:1px solid var(--line);border-radius:10px;">
+<p class="note" style="margin-top:6px;">保存できない場合（Xアプリ内ブラウザ・iOS Safari等）は、上の画像を長押しして保存してください。</p>
+</div>
+</div>
+
+<footer>計算式：当選確率 ＝ 当選人数 ÷ 応募総数／期待値 ＝ 賞品金額 × 当選確率／時給換算 ＝ 期待値 ÷ 作業時間（時間換算）／月30件の期待値 ＝ 期待値 × 30件</footer>
+<p class="note" id="articleLinkWrap" style="display:none;">このツールの背景・検証記事を読む： <a id="articleLink" href="" target="_blank" rel="noopener">バズった稼ぎ方検証シリーズ</a></p>
+</div>
+
+<script>
+(function(){
+"use strict";
+var $ = function(id){ return document.getElementById(id);};
+var inputs = ["prize","winners","applicants","minutes"].map($);
+var lastText = "";
+var lastResult = null; // last {prob, ev, hourly, monthly, bandTitle} for the share image
+// Lab identity embedded in the share text / share image so a repost still leads back.
+// TODO: 公開時に実URLへ差し替え必須。GitHub Pages公開後に TOOL_URL を実URLと照合すること。
+var LAB_NAME = "AIツール・執筆効率化の一次検証ラボ";
+var TOOL_URL = "https://moco-museai.github.io/sweepstakes-ev/";
+// TODO: A「バズった稼ぎ方検証シリーズ」の検証記事が公開されたら、そのURLを設定する。
+// 空の間はフッターの記事リンクは非表示。ツール単体流入者を記事へ戻す導線（Gemini指摘）。
+var ARTICLE_URL = "";
+
+// Pure calculation, kept free of DOM access so it can be unit-tested.
+function calc(prize, winners, applicants, minutes){
+if (!(applicants > 0)) throw new Error("応募総数は1以上で入力してください。");
+if (!(prize >= 0)) throw new Error("賞品の金額は0以上で入力してください。");
+if (!(winners >= 0)) throw new Error("当選人数は0以上で入力してください。");
+if (!(minutes > 0)) throw new Error("作業時間は0より大きい値で入力してください。");
+var prob = Math.min(winners / applicants, 1); // probability 0..1
+var ev = prize * prob; // yen per entry
+var hourly = ev / (minutes / 60); // yen per hour
+var monthly = ev * 30; // yen per 30 entries
+return { prob: prob, ev: ev, hourly: hourly, monthly: monthly};
+}
+
+function bandFor(hourly){
+if (hourly >= 1000) return { title: "目安：時給換算 1,000円/時 以上", text: "作業時間あたりの期待値が1,000円/時を上回る計算です。ただし期待値は平均であり、当選が保証されるものではありません。"};
+if (hourly >= 300) return { title: "目安：時給換算 300〜1,000円/時", text: "作業時間あたりの期待値は数百円/時の水準です。当選人数や応募総数が変わると大きく変動します。"};
+if (hourly >= 100) return { title: "目安：時給換算 100〜300円/時", text: "作業時間あたりの期待値は100円台〜200円台の水準です。件数を増やしても期待値の合計は比例してしか増えません。"};
+return { title: "目安：時給換算 100円/時 未満", text: "作業時間あたりの期待値が100円/時を下回る計算です。応募総数に対して当選人数・賞品金額が小さい案件でこうなりやすい傾向があります。"};
+}
+
+function fmtYen(x){
+if (x >= 100) return Math.round(x).toLocaleString("ja-JP");
+if (x >= 1) return (Math.round(x * 10) / 10).toLocaleString("ja-JP");
+return (Math.round(x * 100) / 100).toLocaleString("ja-JP");
+}
+function fmtProb(p){
+var pct = p * 100;
+if (pct >= 10) return (Math.round(pct * 10) / 10) + "%";
+if (pct >= 0.01) return (Math.round(pct * 100) / 100) + "%";
+return pct.toFixed(4) + "%";
+}
+
+function render(){
+var err = $("err");
+try {
+var prize = parseFloat($("prize").value);
+var winners = parseFloat($("winners").value);
+var applicants = parseFloat($("applicants").value);
+var minutes = parseFloat($("minutes").value);
+if ([prize, winners, applicants, minutes].some(function(v){ return isNaN(v);})) {
+throw new Error("すべての項目に数値を入力してください。");
+}
+var r = calc(prize, winners, applicants, minutes);
+err.textContent = "";
+$("outProb").innerHTML = fmtProb(r.prob);
+$("outEv").innerHTML = fmtYen(r.ev) + " <small>円</small>";
+$("outHourly").innerHTML = fmtYen(r.hourly) + " <small>円/時</small>";
+$("outMonthly").innerHTML = fmtYen(r.monthly) + " <small>円</small>";
+var b = bandFor(r.hourly);
+$("band").style.display = "block";
+$("bandTitle").textContent = b.title;
+$("bandText").textContent = b.text;
+lastResult = { prob: r.prob, ev: r.ev, hourly: r.hourly, monthly: r.monthly, bandTitle: b.title };
+lastText =
+"\n" +
+"賞品 " + prize.toLocaleString("ja-JP") + "円／当選 " + winners + "人／応募 " + applicants.toLocaleString("ja-JP") + "人／作業 " + minutes + "分\n" +
+"当選確率 " + fmtProb(r.prob) + "\n" +
+"1件あたり期待値 " + fmtYen(r.ev) + "円\n" +
+"時給換算 " + fmtYen(r.hourly) + "円/時\n" +
+"月30件の期待値 " + fmtYen(r.monthly) + "円（理論値の合計であり、実際に得られる金額ではありません）\n" +
+"（期待値計算ツールで算出：" + LAB_NAME + " " + TOOL_URL + "）";
+} catch (e) {
+err.textContent = e.message;
+$("outProb").textContent = "–"; $("outEv").textContent = "–";
+$("outHourly").textContent = "–"; $("outMonthly").textContent = "–";
+$("band").style.display = "none";
+lastText = "";
+lastResult = null;
+}
+}
+
+inputs.forEach(function(el){ el.addEventListener("input", render);});
+  // Manual edits to the applicants field clear the preset highlight.
+  $("applicants").addEventListener("input", function(){
+    Array.prototype.forEach.call(document.querySelectorAll("#presets button"), function(b){ b.classList.remove("active"); });
+  });
+Array.prototype.forEach.call(document.querySelectorAll("#presets button"), function(btn){
+btn.addEventListener("click", function(){
+$("applicants").value = btn.getAttribute("data-v");
+Array.prototype.forEach.call(document.querySelectorAll("#presets button"), function(b){ b.classList.remove("active");});
+btn.classList.add("active");
+render();
+});
+});
+$("copyBtn").addEventListener("click", function(){
+if (!lastText) return;
+var done = function(){ $("copied").textContent = "コピーしました。"; setTimeout(function(){ $("copied").textContent = "";}, 3000);};
+if (navigator.clipboard && navigator.clipboard.writeText) {
+navigator.clipboard.writeText(lastText).then(done, function(){ fallback(); done();});
+} else { fallback(); done();}
+function fallback(){
+var ta = document.createElement("textarea");
+ta.value = lastText; document.body.appendChild(ta); ta.select();
+try { document.execCommand("copy");} catch (e) {}
+document.body.removeChild(ta);
+}
+});
+
+// Share image: draw a 1200x630 card on canvas (no external library) and download as PNG.
+// Contains the four results, the band title, and the lab name + tool URL as the funnel.
+function makeShareImage(){
+if (!lastResult) return "";
+var W = 1200, H = 700;
+var cv = document.createElement("canvas");
+cv.width = W; cv.height = H;
+var c = cv.getContext("2d");
+c.fillStyle = "#f7f5f0"; c.fillRect(0, 0, W, H);
+c.fillStyle = "#b4552d"; c.fillRect(0, 0, W, 10);
+c.fillStyle = "#22252a"; c.font = "bold 44px sans-serif"; c.textAlign = "left";
+c.fillText("懸賞の期待値計算ツール", 60, 92);
+c.fillStyle = "#6b7280"; c.font = "26px sans-serif";
+c.fillText("当選確率・期待値・時給換算を計算", 60, 136);
+var rows = [
+["当選確率", fmtProb(lastResult.prob)],
+["1件あたり期待値", fmtYen(lastResult.ev) + " 円"],
+["時給換算", fmtYen(lastResult.hourly) + " 円/時"],
+["月30件の期待値（理論値）", fmtYen(lastResult.monthly) + " 円"],
+];
+var y = 200;
+rows.forEach(function(row){
+c.fillStyle = "#ffffff";
+c.beginPath();
+if (c.roundRect) { c.roundRect(60, y, 1080, 72, 12); } else { c.rect(60, y, 1080, 72); }
+c.fill();
+// Value column: shrink the font if an extreme value would overflow its box
+// (headless fonts differ from real-device fonts, so measure and clamp).
+var valFont = 34;
+c.font = "bold " + valFont + "px sans-serif";
+while (c.measureText(row[1]).width > 560 && valFont > 18) {
+valFont -= 2;
+c.font = "bold " + valFont + "px sans-serif";
+}
+c.fillStyle = "#6b7280"; c.font = "28px sans-serif"; c.textAlign = "left";
+c.fillText(row[0], 88, y + 46, 480);
+c.fillStyle = "#22252a"; c.font = "bold " + valFont + "px sans-serif"; c.textAlign = "right";
+c.fillText(row[1], 1112, y + 47, 580);
+y += 84;
+});
+c.fillStyle = "#b4552d"; c.font = "bold 28px sans-serif"; c.textAlign = "left";
+c.fillText(lastResult.bandTitle, 60, y + 14, 1080);
+c.fillStyle = "#6b7280"; c.font = "24px sans-serif";
+c.fillText("期待値は理論値の合計であり、実際に得られる金額ではありません。", 60, y + 48, 1080);
+c.fillStyle = "#22252a"; c.font = "bold 26px sans-serif";
+c.fillText(LAB_NAME, 60, H - 64, 1080);
+c.fillStyle = "#3d5a73"; c.font = "26px sans-serif";
+c.fillText(TOOL_URL, 60, H - 28, 1080);
+return cv.toDataURL("image/png");
+}
+$("imgBtn").addEventListener("click", function(){
+var dataUrl = makeShareImage();
+if (!dataUrl) return;
+var a = document.createElement("a");
+a.href = dataUrl;
+a.download = "sweepstakes-ev.png";
+document.body.appendChild(a); a.click(); document.body.removeChild(a);
+$("imgSaved").textContent = "画像を保存しました。";
+// Long-press fallback for X in-app browser / iOS Safari, where the download
+// attribute is often ignored: show the generated image on the page itself.
+$("sharePreview").src = dataUrl;
+$("sharePreviewWrap").style.display = "block";
+setTimeout(function(){ $("imgSaved").textContent = "";}, 3000);
+});
+
+if (ARTICLE_URL) {
+$("articleLink").href = ARTICLE_URL;
+$("articleLinkWrap").style.display = "block";
+}
+
+render();
+// Expose for headless unit tests.
+window.__calc = calc; window.__bandFor = bandFor;
+window.__makeShareImage = makeShareImage;
+window.__lab = { name: LAB_NAME, url: TOOL_URL, articleUrl: ARTICLE_URL };
+})();
+</script>
+</body>
+</html>
